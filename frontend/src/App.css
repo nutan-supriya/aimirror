@@ -1,0 +1,59 @@
+.camera-container {
+  width: min(900px, 95vw);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+}
+
+.camera-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 24px;
+  background: #050505;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.camera-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
+}
+
+.camera-video.hidden {
+  display: none;
+}
+
+.camera-video.visible {
+  display: block;
+}
+
+.camera-frame .camera-placeholder {
+  width: 100%;
+  height: 100%;
+  padding: 40px;
+
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+
+  text-align: center;
+}
+
+.stop-camera-button {
+  padding: 12px 24px;
+  border-radius: 10px;
+  background: white;
+  color: black;
+  font-size: 15px;
+}
+
+.camera-error {
+  padding: 12px 18px;
+  border-radius: 10px;
+  background: rgba(255, 0, 0, 0.1);
+}
