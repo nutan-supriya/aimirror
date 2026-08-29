@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 
-function Camera() {
+interface CameraProps {
+  onVideoReady?: (video: HTMLVideoElement) => void;
+}
+
+function Camera({ onVideoReady }: CameraProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
 
@@ -25,7 +29,6 @@ function Camera() {
       console.log("2. Camera stream received:", stream);
 
       streamRef.current = stream;
-
       setIsCameraActive(true);
     } catch (err) {
       console.error("Camera error:", err);
@@ -65,6 +68,8 @@ function Camera() {
           "x",
           video.videoHeight
         );
+
+        onVideoReady?.(video);
       } catch (err) {
         console.error("Video playback failed:", err);
         setError("Camera opened but video playback failed.");
@@ -72,7 +77,7 @@ function Camera() {
     };
 
     startPlayback();
-  }, [isCameraActive]);
+  }, [isCameraActive, onVideoReady]);
 
   const stopCamera = () => {
     console.log("Stopping camera...");
@@ -106,7 +111,6 @@ function Camera() {
     <div className="camera-container">
       <div className="camera-frame">
 
-        {/* Keep video element mounted */}
         <video
           ref={videoRef}
           autoPlay

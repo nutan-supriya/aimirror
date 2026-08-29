@@ -1,7 +1,13 @@
+import { useState } from "react";
+
 import "./App.css";
 import Camera from "./components/Camera";
+import FaceDetector from "./components/FaceDetector";
 
 function App() {
+  const [videoElement, setVideoElement] =
+    useState<HTMLVideoElement | null>(null);
+
   return (
     <main className="mirror-app">
       <header className="mirror-header">
@@ -12,7 +18,9 @@ function App() {
       </header>
 
       <section className="mirror-container">
-        <Camera />
+        <Camera onVideoReady={setVideoElement} />
+
+        <FaceDetector video={videoElement} />
       </section>
     </main>
   );
