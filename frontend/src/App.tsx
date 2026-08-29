@@ -3,6 +3,7 @@ import { useState } from "react";
 import "./App.css";
 import Camera from "./components/Camera";
 import FaceDetector from "./components/FaceDetector";
+import FaceLandmarker from "./components/FaceLandmarker";
 
 function App() {
   const [videoElement, setVideoElement] =
@@ -21,6 +22,7 @@ function App() {
         <Camera onVideoReady={setVideoElement} />
 
         <FaceDetector video={videoElement} />
+        <FaceLandmarker video={videoElement} />
       </section>
     </main>
   );
