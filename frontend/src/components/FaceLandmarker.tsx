@@ -4,9 +4,20 @@ import { createFaceLandmarker } from "../ai/faceLandmarker";
 
 interface FaceLandmarkerProps {
   video: HTMLVideoElement | null;
+
+  onLandmarksDetected?: (
+    landmarks: Array<{
+      x: number;
+      y: number;
+      z: number;
+    }>
+  ) => void;
 }
 
-function FaceLandmarker({ video }: FaceLandmarkerProps) {
+function FaceLandmarker({
+  video,
+  onLandmarksDetected,
+}: FaceLandmarkerProps) {
   useEffect(() => {
     if (!video) {
       console.log("FaceLandmarker: waiting for video...");
@@ -14,6 +25,7 @@ function FaceLandmarker({ video }: FaceLandmarkerProps) {
     }
 
     let cancelled = false;
+    let hasLoggedLandmarks = false;
 
     const initialize = async () => {
       try {
@@ -48,17 +60,18 @@ function FaceLandmarker({ video }: FaceLandmarkerProps) {
             lastVideoTime = video.currentTime;
 
             if (result.faceLandmarks.length > 0) {
-                const landmarks = result.faceLandmarks[0];
+              const landmarks = result.faceLandmarks[0];
 
+              onLandmarksDetected?.(landmarks);
+
+              if (!hasLoggedLandmarks) {
                 console.log(
-                    "FACE LANDMARKS DETECTED:",
-                    landmarks.length
+                  "Face landmarks detected:",
+                  landmarks.length
                 );
 
-                console.log(
-                    "FIRST 5 LANDMARKS:",
-                    landmarks.slice(0, 5)
-                );
+                hasLoggedLandmarks = true;
+              }
             }
           }
 
@@ -79,7 +92,7 @@ function FaceLandmarker({ video }: FaceLandmarkerProps) {
     return () => {
       cancelled = true;
     };
-  }, [video]);
+  }, [video, onLandmarksDetected]);
 
   return null;
 }
