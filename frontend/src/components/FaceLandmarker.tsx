@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 
-import { createFaceLandmarker } from "../ai/faceLandmarker";
+import { createFaceLandmarker } from "../api/faceLandmarker";
 
 interface FaceLandmarkerProps {
   video: HTMLVideoElement | null;
@@ -10,36 +10,49 @@ interface FaceLandmarkerProps {
       x: number;
       y: number;
       z: number;
-    }>
+    }> | null
   ) => void;
+
+  onStatusChange?: (
+    status: "idle" | "loading" | "ready" | "tracking" | "no-face" | "error"
+  ) => void;
+
+  onError?: (message: string | null) => void;
 }
 
 function FaceLandmarker({
   video,
   onLandmarksDetected,
+  onStatusChange,
+  onError,
 }: FaceLandmarkerProps) {
   useEffect(() => {
     if (!video) {
-      console.log("FaceLandmarker: waiting for video...");
+      onStatusChange?.("idle");
+      onLandmarksDetected?.(null);
+
       return;
     }
 
     let cancelled = false;
-    let hasLoggedLandmarks = false;
+    let animationFrameId: number | null = null;
 
     const initialize = async () => {
       try {
-        console.log("FaceLandmarker: initializing...");
+        onStatusChange?.("loading");
+        onError?.(null);
 
-        const landmarker = await createFaceLandmarker();
+        const landmarker =
+          await createFaceLandmarker();
 
         if (cancelled) {
           return;
         }
 
-        console.log("FaceLandmarker: ready!");
+        onStatusChange?.("ready");
 
         let lastVideoTime = -1;
+        let lastFaceState: "tracking" | "no-face" | null = null;
 
         const detectFrame = () => {
           if (cancelled) {
@@ -52,38 +65,54 @@ function FaceLandmarker({
           ) {
             const timestamp = performance.now();
 
-            const result = landmarker.detectForVideo(
-              video,
-              timestamp
-            );
+            const result =
+              landmarker.detectForVideo(
+                video,
+                timestamp
+              );
 
             lastVideoTime = video.currentTime;
 
-            if (result.faceLandmarks.length > 0) {
-              const landmarks = result.faceLandmarks[0];
+            if (
+              result.faceLandmarks.length > 0
+            ) {
+              const detectedLandmarks =
+                result.faceLandmarks[0];
 
-              onLandmarksDetected?.(landmarks);
+              onLandmarksDetected?.(detectedLandmarks);
 
-              if (!hasLoggedLandmarks) {
-                console.log(
-                  "Face landmarks detected:",
-                  landmarks.length
-                );
+              if (lastFaceState !== "tracking") {
+                onStatusChange?.("tracking");
+                lastFaceState = "tracking";
+              }
+            } else {
+              onLandmarksDetected?.(null);
 
-                hasLoggedLandmarks = true;
+              if (lastFaceState !== "no-face") {
+                onStatusChange?.("no-face");
+                lastFaceState = "no-face";
               }
             }
           }
 
-          requestAnimationFrame(detectFrame);
+          animationFrameId = requestAnimationFrame(detectFrame);
         };
 
         detectFrame();
+
       } catch (error) {
-        console.error(
-          "FaceLandmarker initialization failed:",
-          error
-        );
+        if (cancelled) {
+          return;
+        }
+
+        const message = error instanceof Error
+          ? error.message
+          : "Unable to initialize face tracking.";
+
+        console.error("FaceLandmarker initialization failed:", error);
+        onLandmarksDetected?.(null);
+        onStatusChange?.("error");
+        onError?.(message);
       }
     };
 
@@ -91,8 +120,15 @@ function FaceLandmarker({
 
     return () => {
       cancelled = true;
+
+      if (animationFrameId !== null) {
+        cancelAnimationFrame(animationFrameId);
+      }
+
+      onLandmarksDetected?.(null);
     };
-  }, [video, onLandmarksDetected]);
+
+  }, [video, onError, onLandmarksDetected, onStatusChange]);
 
   return null;
 }
