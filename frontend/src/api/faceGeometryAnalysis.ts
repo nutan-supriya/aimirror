@@ -89,11 +89,17 @@ export function analyzeFaceGeometry(
       landmarks[152]
     );
 
-  const foreheadWidth =
-    measure(
-      landmarks[127],
-      landmarks[356]
-    );
+  /*
+ * MediaPipe does not detect the actual hairline.
+ * Landmarks 127 and 356 represent the temple/
+ * upper-face width more accurately.
+ */
+
+const templeWidth =
+  measure(
+    landmarks[127],
+    landmarks[356]
+  );
 
   const cheekboneWidth =
     measure(
@@ -107,14 +113,15 @@ export function analyzeFaceGeometry(
       landmarks[397]
     );
 
-  if (
-    Math.min(
-      faceLength,
-      foreheadWidth,
-      cheekboneWidth,
-      jawWidth
-    ) <= 0
-  ) {
+if (
+  Math.min(
+   //.REQUEST,
+    faceLength,
+    templeWidth,
+    cheekboneWidth,
+    jawWidth
+  ) <= 0
+) {
     throw new Error(
       "Facial proportions could not be measured from this photograph."
     );
@@ -127,11 +134,40 @@ export function analyzeFaceGeometry(
   const faceLengthToWidth =
     faceLength / cheekboneWidth;
 
-  const foreheadToCheekbone =
-    foreheadWidth / cheekboneWidth;
+  const templeToCheekbone =
+  templeWidth /
+  cheekboneWidth;
 
   const jawToCheekbone =
     jawWidth / cheekboneWidth;
+
+  const jawTaper =
+  templeToCheekbone -
+  jawToCheekbone;
+
+if (import.meta.env.DEV) {
+  console.table({
+    faceLengthToWidth:
+      roundRatio(
+        faceLengthToWidth
+      ),
+
+    templeToCheekbone:
+      roundRatio(
+        templeToCheekbone
+      ),
+
+    jawToCheekbone:
+      roundRatio(
+        jawToCheekbone
+      ),
+
+    jawTaper:
+      roundRatio(
+        jawTaper
+      ),
+  });
+}
 
   /*
    * Approximate horizontal symmetry.
@@ -212,13 +248,13 @@ export function analyzeFaceGeometry(
         : "adjust-pose";
 
   const {
-    shape,
-    baseConfidence,
-  } = classifyShape(
-    faceLengthToWidth,
-    foreheadToCheekbone,
-    jawToCheekbone
-  );
+  shape,
+  baseConfidence,
+} = classifyShape(
+  faceLengthToWidth,
+  templeToCheekbone,
+  jawToCheekbone
+);
 
   /*
    * Reduce confidence when the head pose
@@ -257,9 +293,9 @@ export function analyzeFaceGeometry(
       ),
 
     foreheadToCheekbone:
-      roundRatio(
-        foreheadToCheekbone
-      ),
+    roundRatio(
+      templeToCheekbone
+    ),
 
     jawToCheekbone:
       roundRatio(
@@ -298,7 +334,7 @@ export function analyzeFaceGeometry(
 
 function classifyShape(
   lengthRatio: number,
-  foreheadRatio: number,
+  templeRatio: number,
   jawRatio: number
 ): {
   shape:
@@ -306,44 +342,12 @@ function classifyShape(
 
   baseConfidence: number;
 } {
-  /*
-   * Oblong:
-   * Face is noticeably longer than its
-   * cheekbone width.
-   */
-
-  if (lengthRatio >= 1.55) {
-    return {
-      shape: "oblong",
-      baseConfidence: 80,
-    };
-  }
-
-  /*
-   * Heart:
-   * Forehead is noticeably wider than
-   * the jaw.
-   */
+  const jawTaper =
+    templeRatio - jawRatio;
 
   if (
-    foreheadRatio >=
-    jawRatio * 1.1
-  ) {
-    return {
-      shape: "heart",
-      baseConfidence: 76,
-    };
-  }
-
-  /*
-   * Square:
-   * Jaw and cheekbone widths are similar,
-   * while facial length is relatively short.
-   */
-
-  if (
-    jawRatio >= 0.9 &&
-    lengthRatio <= 1.38
+    lengthRatio <= 1.38 &&
+    jawRatio >= 0.88
   ) {
     return {
       shape: "square",
@@ -351,28 +355,40 @@ function classifyShape(
     };
   }
 
-  /*
-   * Round:
-   * Facial length is close to facial width,
-   * without a strongly broad jaw.
-   */
-
-  if (lengthRatio <= 1.32) {
+  if (
+    lengthRatio <= 1.32 &&
+    jawRatio < 0.88
+  ) {
     return {
       shape: "round",
       baseConfidence: 72,
     };
   }
 
-  /*
-   * Oval:
-   * Balanced proportions that do not meet
-   * the stronger conditions above.
-   */
+  if (
+    lengthRatio >= 1.58
+  ) {
+    return {
+      shape: "oblong",
+      baseConfidence: 78,
+    };
+  }
+
+  if (
+    jawTaper >= 0.16 &&
+    jawRatio <= 0.78 &&
+    lengthRatio >= 1.32 &&
+    lengthRatio < 1.58
+  ) {
+    return {
+      shape: "heart",
+      baseConfidence: 70,
+    };
+  }
 
   return {
     shape: "oval",
-    baseConfidence: 70,
+    baseConfidence: 68,
   };
 }
 

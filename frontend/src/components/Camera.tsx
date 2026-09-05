@@ -17,6 +17,8 @@ interface CameraProps {
 
   blushIntensity?: number;
 
+  makeupEnabled?: boolean;
+
   onCaptureConfirmed?: (capture: CameraCapture | null) => void;
 }
 
@@ -48,6 +50,7 @@ function Camera({
   lipstickColor,
   blushColor,
   blushIntensity,
+  makeupEnabled = false,
   onCaptureConfirmed,
 }: CameraProps) {
   const videoRef =
@@ -364,6 +367,8 @@ function Camera({
               landmarks={landmarks ?? null}
             />
 
+            {makeupEnabled && (
+            <>
             <BlushOverlay
               video={activeVideo}
               landmarks={landmarks ?? null}
@@ -376,6 +381,8 @@ function Camera({
               landmarks={landmarks ?? null}
               lipstickColor={lipstickColor}
             />
+            </>
+            )}
           </>
         )}
 

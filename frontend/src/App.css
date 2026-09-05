@@ -348,3 +348,24 @@
   margin: 12px auto;
   color: #157347;
 }
+
+
+.makeup-mode-control {
+  width: min(900px, 95vw);
+  margin: 0 auto 16px;
+  padding: 12px 16px;
+
+  border: 1px solid var(--border);
+  border-radius: 12px;
+
+  text-align: left;
+}
+
+.makeup-mode-control label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  cursor: pointer;
+  color: var(--text-h);
+}

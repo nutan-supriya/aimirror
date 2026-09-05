@@ -1,19 +1,13 @@
 import { useCallback, useState } from "react";
+
 import "./App.css";
+
 import Camera, { type CameraCapture } from "./components/Camera";
 import FaceLandmarker from "./components/FaceLandmarker";
-import {
-  analyzeSkin,
-  type SkinAnalysisResult,
-} from "./api/skinAnalysis";
-import {
-  analyzeVisibleSkin,
-  type VisibleSkinAnalysisResult,
-} from "./api/skinConcernAnalysis";
-import {
-  analyzeFaceGeometry,
-  type FaceGeometryResult,
-} from "./api/faceGeometryAnalysis";
+import {analyzeSkin,type SkinAnalysisResult,} from "./api/skinAnalysis";
+import {analyzeVisibleSkin, type VisibleSkinAnalysisResult,} from "./api/skinConcernAnalysis";
+import {analyzeFaceGeometry,type FaceGeometryResult,} from "./api/faceGeometryAnalysis";
+import {createBeautyRecommendations,type RecommendationResult,} from "./api/recommendationEngine";
 
 interface FaceLandmark {
   x: number;
@@ -39,6 +33,14 @@ const trackingMessages: Record<TrackingStatus, string> = {
 };
 
 function App() {
+  const [skinAnalysis, setSkinAnalysis] = useState<SkinAnalysisResult | null>(null);
+  const [faceGeometry, setFaceGeometry] = useState<FaceGeometryResult | null>(null);
+  const [visibleSkinAnalysis, setVisibleSkinAnalysis] = useState<VisibleSkinAnalysisResult | null>(null);
+  const [recommendationResult, setRecommendationResult] = useState<RecommendationResult | null>(null);
+  const [analysisError, setAnalysisError] = useState<string | null>(null);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [makeupEnabled,setMakeupEnabled,] = useState(false);
+  
   const [videoElement, setVideoElement] =
     useState<HTMLVideoElement | null>(null);
 
@@ -62,21 +64,6 @@ function App() {
 
   const [confirmedCapture, setConfirmedCapture] =
     useState<CameraCapture | null>(null);
-
-  const [visibleSkinAnalysis,setVisibleSkinAnalysis,] =
-    useState<VisibleSkinAnalysisResult | null>(null);
-
-    const [skinAnalysis,setSkinAnalysis,] =
-    useState<SkinAnalysisResult | null>(null);
-
-    const [faceGeometry,setFaceGeometry,] =
-    useState<FaceGeometryResult | null>(null);
-
-    const [analysisError,setAnalysisError,] =
-    useState<string | null>(null);
-
-    const [isAnalyzing,setIsAnalyzing,] =
-    useState(false);
 
   const handleVideoReady = useCallback((video: HTMLVideoElement | null) => {
     setVideoElement(video);
@@ -113,6 +100,7 @@ function App() {
       setSkinAnalysis(null);
       setFaceGeometry(null);
       setVisibleSkinAnalysis(null);
+      setRecommendationResult(null);
       setAnalysisError(null);
 
       if (!capture) {
@@ -126,27 +114,36 @@ function App() {
         const geometryResult =
           analyzeFaceGeometry(capture);
 
+        const [
+          skinResult,
+          concernResult,
+        ] = await Promise.all([
+          analyzeSkin(capture),
+          analyzeVisibleSkin(capture),
+        ]);
+
+        const recommendations =
+          createBeautyRecommendations({
+            skin: skinResult,
+            face: geometryResult,
+            visibleSkin:
+              concernResult,
+          });
+
         setFaceGeometry(
           geometryResult
         );
 
-        const [
-          toneResult,
-          concernsResult,
-        ] =
-          await Promise.all([
-            analyzeSkin(capture),
-            analyzeVisibleSkin(
-              capture
-            ),
-          ]);
-
         setSkinAnalysis(
-          toneResult
+          skinResult
         );
 
         setVisibleSkinAnalysis(
-          concernsResult
+          concernResult
+        );
+
+        setRecommendationResult(
+          recommendations
         );
       } catch (error) {
         console.error(
@@ -166,21 +163,6 @@ function App() {
     []
   );
 
-  function formatPercent(
-  value: number
-): string {
-  const safeValue =
-    Math.max(
-      0,
-      Math.min(
-        100,
-        Math.round(value)
-      )
-    );
-
-  return `${safeValue}%`;
-}
-
   return (
     <main className="mirror-app">
 
@@ -193,13 +175,30 @@ function App() {
 
       <section className="mirror-container">
 
+        <div className="makeup-mode-control">
+          <label>
+            <input
+              type="checkbox"
+              checked={makeupEnabled}
+              onChange={(event) =>
+                setMakeupEnabled(
+                  event.target.checked
+                )
+              }
+            />
+
+            Enable makeup preview
+          </label>
+        </div>
+
         <Camera
           onVideoReady={handleVideoReady}
           landmarks={landmarks}
           lipstickColor={lipstickColor}
           blushColor={blushColor}
           blushIntensity={blushIntensity}
-          onCaptureConfirmed={handleCaptureConfirmed}
+          makeupEnabled={makeupEnabled}
+          onCaptureConfirmed={handleCaptureConfirmed}         
         />
 
         <FaceLandmarker
@@ -220,69 +219,64 @@ function App() {
           </p>
         )}
 
-        {isAnalyzing && <p role="status">Analyzing your photo...</p>}
-        {analysisError && <p role="alert">{analysisError}</p>}
-
-          {skinAnalysis && (
-            <section className="analysis-section">
-              <h2>Skin Tone</h2>
-              <p>Complexion: {skinAnalysis.toneCategory}</p>
-              <p>Undertone: {skinAnalysis.undertone}</p>
-              <p>Sample color: {skinAnalysis.hexColor}</p>
-              <p>Confidence: {formatPercent(skinAnalysis.confidence)}</p>
-            </section>
-          )}
-
-          {faceGeometry && (
-            <section className="analysis-section">
-              <h2>Face Shape</h2>
-              <p>Estimated shape: {faceGeometry.estimatedShape}</p>
-              <p>
-                Confidence:{" "}
-                <strong>
-                  {formatPercent(
-                    faceGeometry.confidence
-                  )}
-                </strong>
-              </p>
-              {faceGeometry.recommendations.length > 0 && (
-                <ul>
-                  {faceGeometry.recommendations.map((recommendation) => (
-                    <li key={recommendation}>{recommendation}</li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          )}
-
-          {visibleSkinAnalysis && (
-            <section className="analysis-section">
-              <h2>Visible Skin</h2>
-              <ul>
-                {visibleSkinAnalysis.concerns.map((concern) => (
-                  <li key={concern.concern}>
-                    {concern.concern}: {concern.level} ({concern.observation})
-                  </li>
-                ))}
-              </ul>
-              <p>
-                Confidence:{" "}
-                <strong>
-                  {formatPercent(
-                    visibleSkinAnalysis
-                      .overallConfidence
-                  )}
-                </strong>
-              </p>
-            </section>
-          )}
-
       </section>
 
       {confirmedCapture && (
         <p className="capture-confirmation" role="status">
           Analysis photo saved in this session at {new Date(confirmedCapture.capturedAt).toLocaleTimeString()}.
         </p>
+      )}
+
+      {isAnalyzing && <p role="status">Analyzing your photo...</p>}
+
+      {analysisError && <p role="alert">{analysisError}</p>}
+
+      {skinAnalysis && (
+        <section className="analysis-section">
+          <h2>Skin Tone</h2>
+          <p>Complexion: {skinAnalysis.toneCategory}</p>
+          <p>Undertone: {skinAnalysis.undertone}</p>
+          <p>Sample color: {skinAnalysis.hexColor}</p>
+        </section>
+      )}
+
+      {faceGeometry && (
+        <section className="analysis-section">
+          <h2>Face Shape</h2>
+          <p>Estimated shape: {faceGeometry.estimatedShape}</p>
+          <ul>
+            {faceGeometry.recommendations.map((recommendation) => (
+              <li key={recommendation}>{recommendation}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {visibleSkinAnalysis && (
+        <section className="analysis-section">
+          <h2>Visible Skin</h2>
+          <ul>
+            {visibleSkinAnalysis.concerns.map((concern) => (
+              <li key={concern.concern}>
+                {concern.concern}: {concern.level} ({concern.observation})
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {recommendationResult && (
+        <section className="analysis-section">
+          <h2>Recommendations</h2>
+          <ul>
+            {recommendationResult.recommendations.map((recommendation) => (
+              <li key={recommendation.id}>
+                <strong>{recommendation.title}</strong>: {recommendation.reason}
+              </li>
+            ))}
+          </ul>
+          <p>{recommendationResult.disclaimer}</p>
+        </section>
       )}
 
       <section className="blush-panel">
