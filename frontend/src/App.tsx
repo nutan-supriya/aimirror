@@ -1,18 +1,19 @@
 import { useCallback, useState } from "react";
-
 import "./App.css";
-
 import Camera, { type CameraCapture } from "./components/Camera";
 import FaceLandmarker from "./components/FaceLandmarker";
-import {
-  analyzeFaceGeometry,
-  type FaceGeometryResult,
-} from "./api/faceGeometryAnalysis";
-
 import {
   analyzeSkin,
   type SkinAnalysisResult,
 } from "./api/skinAnalysis";
+import {
+  analyzeVisibleSkin,
+  type VisibleSkinAnalysisResult,
+} from "./api/skinConcernAnalysis";
+import {
+  analyzeFaceGeometry,
+  type FaceGeometryResult,
+} from "./api/faceGeometryAnalysis";
 
 interface FaceLandmark {
   x: number;
@@ -61,18 +62,21 @@ function App() {
 
   const [confirmedCapture, setConfirmedCapture] =
     useState<CameraCapture | null>(null);
-  
-  const [skinAnalysis, setSkinAnalysis] =
-  useState<SkinAnalysisResult | null>(null);
 
-  const [faceGeometry, setFaceGeometry] =
+  const [visibleSkinAnalysis,setVisibleSkinAnalysis,] =
+    useState<VisibleSkinAnalysisResult | null>(null);
+
+    const [skinAnalysis,setSkinAnalysis,] =
+    useState<SkinAnalysisResult | null>(null);
+
+    const [faceGeometry,setFaceGeometry,] =
     useState<FaceGeometryResult | null>(null);
 
-  const [analysisError, setAnalysisError] =
+    const [analysisError,setAnalysisError,] =
     useState<string | null>(null);
 
-  const [isAnalyzing, setIsAnalyzing] =
-  useState(false);
+    const [isAnalyzing,setIsAnalyzing,] =
+    useState(false);
 
   const handleVideoReady = useCallback((video: HTMLVideoElement | null) => {
     setVideoElement(video);
@@ -99,43 +103,83 @@ function App() {
     setTrackingError(message);
   }, []);
 
-  const handleCaptureConfirmed = useCallback(
-  async (capture: CameraCapture | null) => {
-    setConfirmedCapture(capture);
-    setSkinAnalysis(null);
-    setFaceGeometry(null);
-    setAnalysisError(null);
+  const handleCaptureConfirmed =
+  useCallback(
+    async (
+      capture: CameraCapture | null
+    ) => {
+      setConfirmedCapture(capture);
 
-    if (!capture) {
-      setIsAnalyzing(false);
-      return;
-    }
+      setSkinAnalysis(null);
+      setFaceGeometry(null);
+      setVisibleSkinAnalysis(null);
+      setAnalysisError(null);
 
-    setIsAnalyzing(true);
+      if (!capture) {
+        setIsAnalyzing(false);
+        return;
+      }
 
-    try {
-      const geometryResult =
-        analyzeFaceGeometry(capture);
+      setIsAnalyzing(true);
 
-      setFaceGeometry(geometryResult);
+      try {
+        const geometryResult =
+          analyzeFaceGeometry(capture);
 
-      const skinResult =
-        await analyzeSkin(capture);
+        setFaceGeometry(
+          geometryResult
+        );
 
-      setSkinAnalysis(skinResult);
-    } catch (error) {
-      setAnalysisError(
-        error instanceof Error
-          ? error.message
-          : "Face analysis failed."
-      );
-    } finally {
-      setIsAnalyzing(false);
-    }
-  },
-  []
-  
-);
+        const [
+          toneResult,
+          concernsResult,
+        ] =
+          await Promise.all([
+            analyzeSkin(capture),
+            analyzeVisibleSkin(
+              capture
+            ),
+          ]);
+
+        setSkinAnalysis(
+          toneResult
+        );
+
+        setVisibleSkinAnalysis(
+          concernsResult
+        );
+      } catch (error) {
+        console.error(
+          "Analysis failed:",
+          error
+        );
+
+        setAnalysisError(
+          error instanceof Error
+            ? error.message
+            : "Analysis failed."
+        );
+      } finally {
+        setIsAnalyzing(false);
+      }
+    },
+    []
+  );
+
+  function formatPercent(
+  value: number
+): string {
+  const safeValue =
+    Math.max(
+      0,
+      Math.min(
+        100,
+        Math.round(value)
+      )
+    );
+
+  return `${safeValue}%`;
+}
 
   return (
     <main className="mirror-app">
@@ -176,6 +220,63 @@ function App() {
           </p>
         )}
 
+        {isAnalyzing && <p role="status">Analyzing your photo...</p>}
+        {analysisError && <p role="alert">{analysisError}</p>}
+
+          {skinAnalysis && (
+            <section className="analysis-section">
+              <h2>Skin Tone</h2>
+              <p>Complexion: {skinAnalysis.toneCategory}</p>
+              <p>Undertone: {skinAnalysis.undertone}</p>
+              <p>Sample color: {skinAnalysis.hexColor}</p>
+              <p>Confidence: {formatPercent(skinAnalysis.confidence)}</p>
+            </section>
+          )}
+
+          {faceGeometry && (
+            <section className="analysis-section">
+              <h2>Face Shape</h2>
+              <p>Estimated shape: {faceGeometry.estimatedShape}</p>
+              <p>
+                Confidence:{" "}
+                <strong>
+                  {formatPercent(
+                    faceGeometry.confidence
+                  )}
+                </strong>
+              </p>
+              {faceGeometry.recommendations.length > 0 && (
+                <ul>
+                  {faceGeometry.recommendations.map((recommendation) => (
+                    <li key={recommendation}>{recommendation}</li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
+
+          {visibleSkinAnalysis && (
+            <section className="analysis-section">
+              <h2>Visible Skin</h2>
+              <ul>
+                {visibleSkinAnalysis.concerns.map((concern) => (
+                  <li key={concern.concern}>
+                    {concern.concern}: {concern.level} ({concern.observation})
+                  </li>
+                ))}
+              </ul>
+              <p>
+                Confidence:{" "}
+                <strong>
+                  {formatPercent(
+                    visibleSkinAnalysis
+                      .overallConfidence
+                  )}
+                </strong>
+              </p>
+            </section>
+          )}
+
       </section>
 
       {confirmedCapture && (
@@ -183,204 +284,6 @@ function App() {
           Analysis photo saved in this session at {new Date(confirmedCapture.capturedAt).toLocaleTimeString()}.
         </p>
       )}
-
-{/* *-------------------------------- * ----------------------------------------- */}
-
-      {isAnalyzing && (
-        <p
-          className="analysis-status"
-          role="status"
-        >
-          Analyzing skin and facial proportions…
-        </p>
-      )}
-
-      {analysisError && (
-        <p
-          className="analysis-error"
-          role="alert"
-        >
-          {analysisError}
-        </p>
-      )}
-
-      {skinAnalysis && (
-        <section className="skin-analysis-result">
-          <h2>Skin Analysis</h2>
-
-          <div className="skin-tone-summary">
-            <span
-              className="skin-color-swatch"
-              style={{
-                backgroundColor:
-                  skinAnalysis.hexColor,
-              }}
-              aria-label={
-                `Estimated skin color ` +
-                skinAnalysis.hexColor
-              }
-            />
-
-      <div>
-        <strong>
-          {skinAnalysis.retakeRecommended
-            ? "Tone unavailable"
-            : `${skinAnalysis.toneCategory} tone`}
-        </strong>
-
-        <p>
-          {skinAnalysis.retakeRecommended
-            ? "Retake in even frontal lighting"
-            : `${skinAnalysis.undertone} undertone · ${skinAnalysis.confidence}% confidence`}
-        </p>
-      </div>
-    </div>
-
-    <div className="analysis-metrics">
-      <span>
-        Average RGB{" "}
-        <strong>
-          {skinAnalysis.averageRgb.r},{" "}
-          {skinAnalysis.averageRgb.g},{" "}
-          {skinAnalysis.averageRgb.b}
-        </strong>
-      </span>
-
-      <span>
-        Brightness{" "}
-        <strong>
-          {skinAnalysis.brightness}%
-        </strong>
-      </span>
-
-      <span>
-        Pixels sampled{" "}
-        <strong>
-          {skinAnalysis.sampledPixelCount}
-        </strong>
-      </span>
-
-      <span>
-        Sample consistency{" "}
-        <strong>
-          {skinAnalysis.sampleConsistency}%
-        </strong>
-      </span>
-
-      <span>
-        Lighting reliability{" "}
-        <strong>
-          {skinAnalysis.lightingReliability}
-        </strong>
-      </span>
-    </div>
-
-    {skinAnalysis.retakeRecommended && (
-      <p
-        className="skin-retake-warning"
-        role="alert"
-      >
-        Retake recommended: this tone estimate
-        is not reliable enough for product
-        matching.
-      </p>
-    )}
-
-    {skinAnalysis.warnings.map(
-      (warning) => (
-        <p key={warning}>
-          {warning}
-        </p>
-      )
-    )}
-
-    <small>
-      Computer-vision estimate affected by
-      lighting, camera white balance and makeup.
-    </small>
-  </section>
-)}
-
-{faceGeometry && (
-  <section className="analysis-result">
-    <h2>
-      Face Shape &amp; Proportions
-    </h2>
-
-    <p className="face-shape-name">
-      <strong>
-        {faceGeometry.estimatedShape} face
-      </strong>
-
-      {" · "}
-      {faceGeometry.confidence}% confidence
-    </p>
-
-    <div className="analysis-metrics">
-      <span>
-        Length ÷ width{" "}
-        <strong>
-          {faceGeometry.faceLengthToWidth}
-        </strong>
-      </span>
-
-      <span>
-        Forehead ÷ cheekbone{" "}
-        <strong>
-          {faceGeometry.foreheadToCheekbone}
-        </strong>
-      </span>
-
-      <span>
-        Jaw ÷ cheekbone{" "}
-        <strong>
-          {faceGeometry.jawToCheekbone}
-        </strong>
-      </span>
-
-      <span>
-        Symmetry balance{" "}
-        <strong>
-          {faceGeometry.symmetryBalance}%
-        </strong>
-      </span>
-
-      <span>
-        Pose quality{" "}
-        <strong>
-          {faceGeometry.poseQuality}
-        </strong>
-      </span>
-    </div>
-
-    {faceGeometry.recommendations.map(
-      (recommendation) => (
-        <p key={recommendation}>
-          {recommendation}
-        </p>
-      )
-    )}
-
-    {faceGeometry.warnings.map(
-      (warning) => (
-        <p
-          className="quality-warning"
-          key={warning}
-        >
-          {warning}
-        </p>
-      )
-    )}
-
-    <small>
-      Cosmetic landmark-geometry estimate.
-      This is not an identity measurement or
-      medical assessment.
-    </small>
-  </section>
-)}
-
-{/* *----------------------------------- * ----------------------------------------- */}
 
       <section className="blush-panel">
         <h2>Choose Blush</h2>

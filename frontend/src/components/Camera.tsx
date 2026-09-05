@@ -277,7 +277,15 @@ function Camera({
       quality: evaluateCaptureQuality(context, canvas, landmarks ?? null),
 
       // landmarks: FaceLandmark[];
-      landmarks: landmarks ?? [],
+      landmarks: landmarks
+  ? landmarks.map(
+      ({ x, y, z }) => ({
+        x,
+        y,
+        z,
+      })
+    )
+  : [],
   };
 
     video.pause();
