@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 
-import { createFaceLandmarker } from "../api/faceLandmarker";
+import { createFaceLandmarker } from "../ai/faceLandmarker";
 
 interface FaceLandmarkerProps {
   video: HTMLVideoElement | null;

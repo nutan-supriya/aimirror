@@ -1,35 +1,42 @@
+from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+import os
 
-from app.routers.analyses import router as analyses_router
+load_dotenv()
 
+from app.database import Base, engine
+from app.routers import analyses, analysis_sessions, customers
+from app.routers import recommendations
+from routers import storage
+
+# 1. Create database tables
+Base.metadata.create_all(bind=engine)
+
+# 2. Define the 'app' FIRST
 app = FastAPI(
-    title="AI Mirror API",
-    description="Backend API for the AI Beauty Mirror",
-    version="0.2.0",
+    title="AI Mirror Salon Platform API",
+    version="1.0.0",
+    docs_url="/docs",
+    redoc_url="/redoc",
 )
 
+# 3. Add Middleware
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
-    allow_credentials=False,
-    allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type"],
+    allow_origins=["http://localhost:5173", "http://localhost:3000"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
-app.include_router(analyses_router, prefix="/api/v1")
+# 4. Attach Routers NOW that 'app' exists
+app.include_router(customers.router)
+app.include_router(analysis_sessions.router)
+app.include_router(analyses.router)
+app.include_router(recommendations.router)
+app.include_router(storage.router)
 
-
-@app.get("/")
-def root():
-    return {
-        "message": "AI Mirror API is running",
-        "version": "0.2.0",
-    }
-
-
-@app.get("/health")
-def health():
-    return {
-        "status": "healthy"
-    }
+@app.get("/health", tags=["Health"])
+def health_check():
+    return {"status": "healthy"}

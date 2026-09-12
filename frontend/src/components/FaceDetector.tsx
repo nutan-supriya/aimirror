@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 
-import { createFaceDetector } from "../api/faceDetector";
+import { createFaceDetector } from "../ai/faceDetector";
 
 interface FaceDetectorProps {
   video: HTMLVideoElement | null;

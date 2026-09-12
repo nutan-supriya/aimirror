@@ -1,405 +1,237 @@
-import { useCallback, useState } from "react";
-
+import { useState } from "react";
 import "./App.css";
-
-import Camera, { type CameraCapture } from "./components/Camera";
+import type { CustomerResponse } from "./api/customers";
+import {saveAnalysisSession,type AnalysisSessionResponse,} from "./api/analysis";
+import { CustomerProfileForm } from "./components/CustomerProfileForm";
+import Camera from "./components/Camera";
+import type { CameraCapture } from "./components/Camera";
+import MakeupOverlay from "./components/MakeupOverlay";
+import BlushOverlay from "./components/BlushOverlay";
 import FaceLandmarker from "./components/FaceLandmarker";
-import {analyzeSkin,type SkinAnalysisResult,} from "./api/skinAnalysis";
-import {analyzeVisibleSkin, type VisibleSkinAnalysisResult,} from "./api/skinConcernAnalysis";
-import {analyzeFaceGeometry,type FaceGeometryResult,} from "./api/faceGeometryAnalysis";
+import FaceLandmarkOverlay from "./components/FaceLandmarkOverlay";
+import { analyzeSkin, type SkinAnalysisResult } from "./ai/skinAnalysis";
+import { analyzeFaceGeometry } from "./ai/faceGeometryAnalysis";
+import { analyzeVisibleSkin } from "./ai/skinConcernAnalysis";
 import {createBeautyRecommendations,type RecommendationResult,} from "./api/recommendationEngine";
+import type { FaceGeometryResult } from "./ai/faceGeometryAnalysis";
+import type { VisibleSkinAnalysisResult } from "./ai/skinConcernAnalysis";
+import { AnalysisHistory } from "./components/AnalysisHistory";
 
-interface FaceLandmark {
-  x: number;
-  y: number;
-  z: number;
-}
+export function App() {
+  const [currentCustomer, setCurrentCustomer] = useState<CustomerResponse | null>(null);
 
-type TrackingStatus =
-  | "idle"
-  | "loading"
-  | "ready"
-  | "tracking"
-  | "no-face"
-  | "error";
+  const [savedSession, setSavedSession] = useState<AnalysisSessionResponse | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [video, setVideo] = useState<HTMLVideoElement | null>(null);
+  const [landmarks, setLandmarks] = useState<CameraCapture["landmarks"] | null>(null);
+  const [makeupEnabled, setMakeupEnabled] = useState(false);
+  
+  // New state to control when the camera UI should be hidden
+  const [isCameraVisible, setIsCameraVisible] = useState(true);
 
-const trackingMessages: Record<TrackingStatus, string> = {
-  idle: "Start the camera to begin",
-  loading: "Loading AI face model…",
-  ready: "AI model ready",
-  tracking: "Face detected — makeup is tracking",
-  "no-face": "No face detected — look toward the camera",
-  error: "Face tracking could not start",
-};
-
-function App() {
   const [skinAnalysis, setSkinAnalysis] = useState<SkinAnalysisResult | null>(null);
   const [faceGeometry, setFaceGeometry] = useState<FaceGeometryResult | null>(null);
-  const [visibleSkinAnalysis, setVisibleSkinAnalysis] = useState<VisibleSkinAnalysisResult | null>(null);
-  const [recommendationResult, setRecommendationResult] = useState<RecommendationResult | null>(null);
-  const [analysisError, setAnalysisError] = useState<string | null>(null);
-  const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const [makeupEnabled,setMakeupEnabled,] = useState(false);
-  
-  const [videoElement, setVideoElement] =
-    useState<HTMLVideoElement | null>(null);
+  const [visibleSkin, setVisibleSkin] = useState<VisibleSkinAnalysisResult | null>(null);
+  const [recommendations, setRecommendations] = useState<RecommendationResult | null>(null);
 
-  const [landmarks, setLandmarks] =
-    useState<FaceLandmark[] | null>(null);
+  const handleProfileCreated = (customer: CustomerResponse) => {
+    setCurrentCustomer(customer);
+    setIsCameraVisible(true); // Ensure camera is visible for new customers
+  };
 
-  const [lipstickColor, setLipstickColor] =
-    useState("rgba(220, 40, 80, 0.75)");
-
-  const [blushColor, setBlushColor] =
-    useState("#ef6f8f");
-
-  const [blushIntensity, setBlushIntensity] =
-    useState(0.45);
-
-  const [trackingStatus, setTrackingStatus] =
-    useState<TrackingStatus>("idle");
-
-  const [trackingError, setTrackingError] =
-    useState<string | null>(null);
-
-  const [confirmedCapture, setConfirmedCapture] =
-    useState<CameraCapture | null>(null);
-
-  const handleVideoReady = useCallback((video: HTMLVideoElement | null) => {
-    setVideoElement(video);
-
-    if (!video) {
-      setLandmarks(null);
-      setTrackingStatus("idle");
-      setTrackingError(null);
-    }
-  }, []);
-
-  const handleLandmarksDetected = useCallback(
-    (detectedLandmarks: FaceLandmark[] | null) => {
-      setLandmarks(detectedLandmarks);
-    },
-    []
-  );
-
-  const handleStatusChange = useCallback((status: TrackingStatus) => {
-    setTrackingStatus(status);
-  }, []);
-
-  const handleTrackingError = useCallback((message: string | null) => {
-    setTrackingError(message);
-  }, []);
-
-  const handleCaptureConfirmed =
-  useCallback(
-    async (
-      capture: CameraCapture | null
-    ) => {
-      setConfirmedCapture(capture);
-
+  const handleCaptureConfirmed = async (captureData: CameraCapture | null) => {
+    if (!captureData) {
       setSkinAnalysis(null);
       setFaceGeometry(null);
-      setVisibleSkinAnalysis(null);
-      setRecommendationResult(null);
-      setAnalysisError(null);
+      setVisibleSkin(null);
+      setRecommendations(null);
+      return;
+    }
 
-      if (!capture) {
-        setIsAnalyzing(false);
-        return;
-      }
+    // Hide the Camera UI to transition to the results dashboard
+    setIsCameraVisible(false);
 
-      setIsAnalyzing(true);
+    let skinResult: SkinAnalysisResult;
+    let geometryResult: FaceGeometryResult;
+    let visibleSkinResult: VisibleSkinAnalysisResult;
+    let recommendationResult: RecommendationResult;
+
+    try {
+      [skinResult, geometryResult, visibleSkinResult] = await Promise.all([
+        analyzeSkin(captureData),
+        Promise.resolve(analyzeFaceGeometry(captureData)),
+        analyzeVisibleSkin(captureData),
+      ]);
+      setSkinAnalysis(skinResult);
+      setFaceGeometry(geometryResult);
+      setVisibleSkin(visibleSkinResult);
+      
+      recommendationResult = await createBeautyRecommendations({
+        skin: skinResult,
+        face: geometryResult,
+        visibleSkin: visibleSkinResult,
+      });
+      setRecommendations(recommendationResult);
+    } catch (err: unknown) {
+      setSaveError(err instanceof Error ? err.message : "Local analysis failed.");
+      return;
+    }
+
+    if (currentCustomer) {
+      setIsSaving(true);
+      setSaveError(null);
 
       try {
-        const geometryResult =
-          analyzeFaceGeometry(capture);
+        const saved = await saveAnalysisSession({
+          customer_id: currentCustomer.id,
+          captured_at: new Date().toISOString(),
+          status: "completed",
+          photo_quality: {
+            brightness: captureData.quality?.brightness ?? 0,
+            sharpness: captureData.quality?.sharpness ?? 0,
+            faceCoverage: captureData.quality?.faceCoverage ?? 0,
+          },
+          skin_tone: {
+            toneCategory: skinResult.toneCategory,
+            undertone: skinResult.undertone,
+            confidence: skinResult.confidence,
+            sampleColor: skinResult.hexColor,
+          },
+          face_geometry: {
+            estimatedShape: geometryResult.estimatedShape,
+            confidence: geometryResult.confidence,
+          },
+          visible_skin: {
+            overallConfidence: visibleSkinResult.overallConfidence,
+            concerns: visibleSkinResult.concerns,
+          },
+          recommendations: {
+            items: recommendationResult.recommendations.map((item) => item.title),
+          },
+          algorithm_versions: {
+            skin_tone: "heuristic-v1",
+            face_geometry: "heuristic-v1",
+            visible_skin: "heuristic-v1",
+            recommendations: "rules-v1",
+          },
+          raw_photo_retained: false,
+        });
 
-        const [
-          skinResult,
-          concernResult,
-        ] = await Promise.all([
-          analyzeSkin(capture),
-          analyzeVisibleSkin(capture),
-        ]);
-
-        const recommendations =
-          createBeautyRecommendations({
-            skin: skinResult,
-            face: geometryResult,
-            visibleSkin:
-              concernResult,
-          });
-
-        setFaceGeometry(
-          geometryResult
-        );
-
-        setSkinAnalysis(
-          skinResult
-        );
-
-        setVisibleSkinAnalysis(
-          concernResult
-        );
-
-        setRecommendationResult(
-          recommendations
-        );
-      } catch (error) {
-        console.error(
-          "Analysis failed:",
-          error
-        );
-
-        setAnalysisError(
-          error instanceof Error
-            ? error.message
-            : "Analysis failed."
+        setSavedSession(saved);
+      } catch (err: unknown) {
+        console.warn("Backend session persistence failed:", err);
+        setSaveError(
+          err instanceof Error ? err.message : "Could not synchronize session with salon server."
         );
       } finally {
-        setIsAnalyzing(false);
+        setIsSaving(false);
       }
-    },
-    []
-  );
+    }
+  };
+
+  if (!currentCustomer) {
+    return (
+      <div className="app-container">
+        <CustomerProfileForm onProfileCreated={handleProfileCreated} />
+      </div>
+    );
+  }
 
   return (
-    <main className="mirror-app">
-
-      <header className="mirror-header">
+    <div className="app-container">
+      <header className="session-header">
         <div>
-          <h1>AI Mirror</h1>
-          <span>Beauty Intelligence</span>
+          <h2>Client: {currentCustomer.name}</h2>
+          <small>Phone: {currentCustomer.phone} | Consent: Granted</small>
         </div>
+        {savedSession && (
+          <div className="saved-badge">
+            ✓ Session Saved (ID: {savedSession.id.slice(0, 8)}...)
+          </div>
+        )}
       </header>
 
-      <section className="mirror-container">
-
-        <div className="makeup-mode-control">
-          <label>
-            <input
-              type="checkbox"
-              checked={makeupEnabled}
-              onChange={(event) =>
-                setMakeupEnabled(
-                  event.target.checked
-                )
-              }
-            />
-
-            Enable makeup preview
-          </label>
+      {saveError && (
+        <div className="warning-banner">
+          Local analysis ready. Server sync notice: {saveError}
         </div>
-
-        <Camera
-          onVideoReady={handleVideoReady}
-          landmarks={landmarks}
-          lipstickColor={lipstickColor}
-          blushColor={blushColor}
-          blushIntensity={blushIntensity}
-          makeupEnabled={makeupEnabled}
-          onCaptureConfirmed={handleCaptureConfirmed}         
-        />
-
-        <FaceLandmarker
-          video={videoElement}
-          onLandmarksDetected={handleLandmarksDetected}
-          onStatusChange={handleStatusChange}
-          onError={handleTrackingError}
-        />
-
-        <div className={`tracking-status tracking-status--${trackingStatus}`} role="status">
-          {trackingMessages[trackingStatus]}
-        </div>
-
-        {trackingError && (
-          <p className="tracking-error">
-            The face model could not load. Check your connection or add the model at
-            {" "}<code>public/models/face_landmarker.task</code>. {trackingError}
-          </p>
-        )}
-
-      </section>
-
-      {confirmedCapture && (
-        <p className="capture-confirmation" role="status">
-          Analysis photo saved in this session at {new Date(confirmedCapture.capturedAt).toLocaleTimeString()}.
-        </p>
       )}
 
-      {isAnalyzing && <p role="status">Analyzing your photo...</p>}
-
-      {analysisError && <p role="alert">{analysisError}</p>}
-
-      {skinAnalysis && (
-        <section className="analysis-section">
-          <h2>Skin Tone</h2>
-          <p>Complexion: {skinAnalysis.toneCategory}</p>
-          <p>Undertone: {skinAnalysis.undertone}</p>
-          <p>Sample color: {skinAnalysis.hexColor}</p>
-        </section>
-      )}
-
-      {faceGeometry && (
-        <section className="analysis-section">
-          <h2>Face Shape</h2>
-          <p>Estimated shape: {faceGeometry.estimatedShape}</p>
-          <ul>
-            {faceGeometry.recommendations.map((recommendation) => (
-              <li key={recommendation}>{recommendation}</li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {visibleSkinAnalysis && (
-        <section className="analysis-section">
-          <h2>Visible Skin</h2>
-          <ul>
-            {visibleSkinAnalysis.concerns.map((concern) => (
-              <li key={concern.concern}>
-                {concern.concern}: {concern.level} ({concern.observation})
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {recommendationResult && (
-        <section className="analysis-section">
-          <h2>Recommendations</h2>
-          <ul>
-            {recommendationResult.recommendations.map((recommendation) => (
-              <li key={recommendation.id}>
-                <strong>{recommendation.title}</strong>: {recommendation.reason}
-              </li>
-            ))}
-          </ul>
-          <p>{recommendationResult.disclaimer}</p>
-        </section>
-      )}
-
-      <section className="blush-panel">
-        <h2>Choose Blush</h2>
-
-        <div className="blush-colors">
-          {["#ef6f8f", "#e88973", "#c85b78", "#d98c82", "#b95d61"].map(
-            (color) => (
-              <button
-                key={color}
-                className={`blush-color ${blushColor === color ? "selected" : ""}`}
-                style={{ background: color }}
-                onClick={() => setBlushColor(color)}
-                aria-label={`Select blush ${color}`}
-                aria-pressed={blushColor === color}
+      {/* Conditionally render the camera based on isCameraVisible */}
+      {isCameraVisible && (
+        <>
+          <div className="camera-controls">
+            <label>
+              <input
+                type="checkbox"
+                checked={makeupEnabled}
+                onChange={(event) => setMakeupEnabled(event.target.checked)}
               />
-            )
+              Enable makeup preview
+            </label>
+          </div>
+
+          <div className="camera-wrapper">
+            <Camera
+              onVideoReady={setVideo}
+              landmarks={landmarks}
+              onCaptureConfirmed={handleCaptureConfirmed}
+            />
+            <FaceLandmarker video={video} onLandmarksDetected={setLandmarks} />
+            
+            <div className="overlay-stack">
+              {landmarks && <FaceLandmarkOverlay landmarks={landmarks} video={video} />}
+              {landmarks && makeupEnabled && <BlushOverlay landmarks={landmarks} video={video} />}
+              {landmarks && makeupEnabled && <MakeupOverlay landmarks={landmarks} video={video} />}
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Results Dashboard appears after processing begins */}
+      {!isCameraVisible && (
+        <div className="results-dashboard">
+          {isSaving && <p className="status-badge pulse">Saving analysis session...</p>}
+          
+          <div className="metrics-grid">
+            {skinAnalysis && (
+              <div className="metric-card">
+                <h4>Skin Tone</h4>
+                <p>{skinAnalysis.toneCategory} <span>({skinAnalysis.undertone})</span></p>
+              </div>
+            )}
+            {faceGeometry && (
+              <div className="metric-card">
+                <h4>Face Shape</h4>
+                <p>{faceGeometry.estimatedShape}</p>
+              </div>
+            )}
+            {visibleSkin && (
+              <div className="metric-card">
+                <h4>Analysis Confidence</h4>
+                <p>{visibleSkin.overallConfidence}%</p>
+              </div>
+            )}
+          </div>
+
+          {recommendations && (
+            <div className="recommendations-panel">
+              <h3>Beauty Recommendations</h3>
+              <ul>
+                {recommendations.recommendations.map((recommendation) => (
+                  <li key={recommendation.id}>{recommendation.title}</li>
+                ))}
+              </ul>
+            </div>
           )}
         </div>
+      )}
 
-        <label className="intensity-control">
-          Blush intensity: {Math.round(blushIntensity * 100)}%
-          <input
-            type="range"
-            min="0"
-            max="0.8"
-            step="0.05"
-            value={blushIntensity}
-            onChange={(event) => setBlushIntensity(Number(event.target.value))}
-          />
-        </label>
-      </section>
-
-      {/* LIPSTICK SELECTOR */}
-
-      <section className="lipstick-panel">
-
-        <h2>Choose Lip Color</h2>
-
-        <div className="lipstick-colors">
-
-          <button
-            className="lipstick-color"
-            style={{ background: "#C6284A" }}
-            onClick={() =>
-              setLipstickColor(
-                "rgba(198, 40, 74, 0.75)"
-              )
-            }
-            aria-label="Red"
-          />
-
-          <button
-            className="lipstick-color"
-            style={{ background: "#E91E63" }}
-            onClick={() =>
-              setLipstickColor(
-                "rgba(233, 30, 99, 0.75)"
-              )
-            }
-            aria-label="Pink"
-          />
-
-          <button
-            className="lipstick-color"
-            style={{ background: "#AD1457" }}
-            onClick={() =>
-              setLipstickColor(
-                "rgba(173, 20, 87, 0.75)"
-              )
-            }
-            aria-label="Dark Pink"
-          />
-
-          <button
-            className="lipstick-color"
-            style={{ background: "#8E244D" }}
-            onClick={() =>
-              setLipstickColor(
-                "rgba(142, 36, 77, 0.75)"
-              )
-            }
-            aria-label="Berry"
-          />
-
-          <button
-            className="lipstick-color"
-            style={{ background: "#7B1E3A" }}
-            onClick={() =>
-              setLipstickColor(
-                "rgba(123, 30, 58, 0.75)"
-              )
-            }
-            aria-label="Wine"
-          />
-
-          <button
-            className="lipstick-color"
-            style={{ background: "#9B4A3C" }}
-            onClick={() =>
-              setLipstickColor(
-                "rgba(155, 74, 60, 0.75)"
-              )
-            }
-            aria-label="Brown"
-          />
-
-          <button
-            className="lipstick-color"
-            style={{ background: "#C97B63" }}
-            onClick={() =>
-              setLipstickColor(
-                "rgba(201, 123, 99, 0.75)"
-              )
-            }
-            aria-label="Nude"
-          />
-
-        </div>
-
-      </section>
-
-    </main>
+      {currentCustomer && (
+        <AnalysisHistory customerId={currentCustomer.id} />
+      )}
+    </div>
   );
 }
 

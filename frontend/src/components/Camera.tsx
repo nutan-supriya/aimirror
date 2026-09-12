@@ -1,23 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 
-import BlushOverlay from "./BlushOverlay";
-import FaceLandmarkOverlay from "./FaceLandmarkOverlay";
-import MakeupOverlay from "./MakeupOverlay";
+// import BlushOverlay from "./BlushOverlay";
+// import FaceLandmarkOverlay from "./FaceLandmarkOverlay";
+// import MakeupOverlay from "./MakeupOverlay";
 
 interface CameraProps {
-  onVideoReady?: (
-    video: HTMLVideoElement | null
-  ) => void;
+  onVideoReady?: (video: HTMLVideoElement | null) => void;
+landmarks?: FaceLandmark[] | null;
 
-  landmarks?: FaceLandmark[] | null;
+  // lipstickColor?: string;
 
-  lipstickColor?: string;
+  // blushColor?: string;
 
-  blushColor?: string;
+  // blushIntensity?: number;
 
-  blushIntensity?: number;
-
-  makeupEnabled?: boolean;
+  // makeupEnabled?: boolean;
 
   onCaptureConfirmed?: (capture: CameraCapture | null) => void;
 }
@@ -47,10 +44,10 @@ export interface FaceLandmark {
 function Camera({
   onVideoReady,
   landmarks,
-  lipstickColor,
-  blushColor,
-  blushIntensity,
-  makeupEnabled = false,
+  // lipstickColor,
+  // blushColor,
+  // blushIntensity,
+  // makeupEnabled = false,
   onCaptureConfirmed,
 }: CameraProps) {
   const videoRef =
@@ -250,7 +247,26 @@ function Camera({
     };
   }, []);
 
-  const capturePhoto = () => {
+// ... existing state variables ...
+
+  const saveImageToServer = async (clientId: string, base64String: string) => {
+    try {
+      const response = await fetch("http://localhost:8000/api/save-capture", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          clientId: clientId,
+          imageData: base64String 
+        })
+      });
+      const result = await response.json();
+      console.log("Saved Image Path:", result.path);
+    } catch (err) {
+      console.error("Failed to save image to server:", err);
+    }
+  };
+//----------------------------------------------------------
+const capturePhoto = () => {
     const video = activeVideo;
 
     if (!video || !video.videoWidth || !video.videoHeight) {
@@ -269,34 +285,30 @@ function Camera({
       return;
     }
 
-    // Capture the original camera frame. Makeup canvases are intentionally excluded.
     context.drawImage(video, 0, 0, canvas.width, canvas.height);
+    
 
-    const nextCapture: CameraCapture = {
+   const nextCapture: CameraCapture = {
       dataUrl: canvas.toDataURL("image/jpeg", 0.92),
       width: canvas.width,
       height: canvas.height,
       capturedAt: new Date().toISOString(),
       quality: evaluateCaptureQuality(context, canvas, landmarks ?? null),
-
-      // landmarks: FaceLandmark[];
       landmarks: landmarks
-  ? landmarks.map(
-      ({ x, y, z }) => ({
-        x,
-        y,
-        z,
-      })
-    )
-  : [],
+        ? landmarks.map(({ x, y, z }) => ({ x, y, z }))
+        : [],
+    };
+   saveImageToServer("Client_Nutan", nextCapture.dataUrl);
+   
+    video.pause();
+    setCapture(nextCapture);
+    setError(null);
+
+    // FORCED AUTO-FORWARD: Bypass the quality check and instantly submit the photo
+    setIsCaptureConfirmed(true);
+    onCaptureConfirmed?.(nextCapture);
   };
 
-    video.pause();
-    onCaptureConfirmed?.(null);
-    setCapture(nextCapture);
-    setIsCaptureConfirmed(false);
-    setError(null);
-  };
 
   const retakePhoto = async () => {
     setCapture(null);
@@ -353,13 +365,13 @@ function Camera({
             alt="Captured face preview"
           />
         )}
-
+ 
         {/* ===============================================
             FACE + MAKEUP OVERLAYS
             IMPORTANT:
             These are OUTSIDE the <video> element.
             =============================================== */}
-
+{/*
         {isCameraActive && !capture && (
           <>
             <FaceLandmarkOverlay
@@ -384,7 +396,10 @@ function Camera({
             </>
             )}
           </>
-        )}
+        )} 
+        */}
+
+
 
         {/* ===============================================
             CAMERA PLACEHOLDER

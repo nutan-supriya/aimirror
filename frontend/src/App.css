@@ -1,371 +1,478 @@
-.camera-container {
-  width: min(900px, 95vw);
-
-  display: flex;
-
-  flex-direction: column;
-
-  align-items: center;
-
-  gap: 20px;
-}
-
-.camera-frame {
-  position: relative;
-
+/* 1. Override Vite boilerplate defaults that cause massive gaps */
+#root {
+  display: block !important;
   width: 100%;
-
-  aspect-ratio: 16 / 9;
-
-  overflow: hidden;
-
-  border-radius: 24px;
-
-  background: #050505;
-
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  min-height: 100vh;
+  background-color: #f8fafc !important; /* Force light theme background */
+  color: #0f172a !important;
 }
 
-.camera-video {
-  width: 100%;
-
-  height: 100%;
-
-  object-fit: cover;
-
-  transform: scaleX(-1);
-
-  display: block;
-}
-
-.camera-video.hidden {
-  display: none;
-}
-
-.camera-video.visible {
-  display: block;
-}
-
-.camera-frame .camera-placeholder {
-  width: 100%;
-
-  height: 100%;
-
-  padding: 40px;
-
-  display: flex;
-
-  flex-direction: column;
-
-  justify-content: center;
-
-  align-items: center;
-
-  text-align: center;
-
-  box-sizing: border-box;
-}
-
-.stop-camera-button {
-  padding: 12px 24px;
-
-  border-radius: 10px;
-
-  background: white;
-
-  color: black;
-
-  font-size: 15px;
-}
-
-.camera-error {
-  padding: 12px 18px;
-
-  border-radius: 10px;
-
-  background: rgba(255, 0, 0, 0.1);
-}
-
-
-/* ========================================
-   FACE LANDMARK OVERLAY
-   ======================================== */
-
-.face-landmark-overlay {
-  position: absolute;
-
-  top: 0;
-  left: 0;
-
-  width: 100%;
-  height: 100%;
-
-  display: block;
-
-  pointer-events: none;
-
-  z-index: 10;
-
-  margin: 0;
-  padding: 0;
-}
-
-/* ========================================
-   BLUSH OVERLAY
-   ======================================== */
-
-.blush-overlay {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  display: block;
-  pointer-events: none;
-  z-index: 11;
-  margin: 0;
-  padding: 0;
-}
-
-/* ========================================
-   MAKEUP OVERLAY
-   ======================================== */
-
-.makeup-overlay {
-  position: absolute;
-  top: 0;
-  left: 0;
-
-  width: 100%;
-  height: 100%;
-
-  display: block;
-
-  pointer-events: none;
-
-  z-index: 12;
-
-  margin: 0;
-  padding: 0;
-}
-
-.makeup-overlay {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  display: block;
-  pointer-events: none;
-  z-index: 12;
-  margin: 0;
-  padding: 0;
-}
-
-/* ========================================
-   LIPSTICK SELECTOR
-   ======================================== */
-
-.lipstick-panel {
-  width: min(900px, 95vw);
-  margin-top: 20px;
-  padding: 20px;
-  box-sizing: border-box;
-  text-align: center;
-}
-
-.lipstick-panel h2 {
-  margin: 0 0 16px;
-  font-size: 20px;
-}
-
-.lipstick-colors {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 14px;
-  flex-wrap: wrap;
-}
-
-.lipstick-color {
-  width: 42px;
-  height: 42px;
-  border-radius: 50%;
-  border: 3px solid white;
-  cursor: pointer;
-  transition: transform 0.2s ease;
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);
-}
-
-.lipstick-color:hover {
-  transform: scale(1.15);
-}
-
-.tracking-status {
-  padding: 9px 14px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--code-bg);
-  font-size: 14px;
-}
-
-.tracking-status--tracking {
-  color: #157347;
-  background: rgba(25, 135, 84, 0.12);
-}
-
-.tracking-status--error,
-.tracking-error {
-  color: #b42318;
-}
-
-.tracking-error {
+/* 2. Main App Container */
+.app-container {
   max-width: 900px;
-  padding: 12px 18px;
-  font-size: 14px;
+  margin: 0 auto;
+  padding: 2rem;
+  font-family: system-ui, -apple-system, sans-serif;
+  text-align: center; /* Centers the header and controls */
 }
 
-.blush-panel {
-  width: min(900px, 95vw);
-  margin: 0 auto 32px;
-  padding: 20px;
-  box-sizing: border-box;
-  text-align: center;
+/* 3. Header Styling */
+.session-header {
+  padding-bottom: 1.5rem;
+  border-bottom: 2px solid #e2e8f0;
+  margin-bottom: 2rem;
 }
 
-.blush-colors {
+.session-header h2 {
+  margin: 0 0 0.5rem 0;
+  font-size: 1.75rem;
+  color: #0f172a;
+}
+
+.saved-badge {
+  display: inline-block;
+  margin-top: 1rem;
+  background: #dcfce7;
+  color: #166534;
+  padding: 0.5rem 1rem;
+  border-radius: 9999px;
+  font-weight: 600;
+  font-size: 0.875rem;
+}
+
+/* 4. Controls & Camera Wrapper */
+.camera-controls {
   display: flex;
   justify-content: center;
-  gap: 14px;
-  margin: 16px 0;
+  margin-bottom: 1.5rem;
 }
 
-.blush-color {
-  width: 42px;
-  height: 42px;
-  border: 3px solid white;
-  border-radius: 50%;
+.camera-controls label {
+  background: #ffffff;
+  padding: 0.75rem 1.5rem;
+  border-radius: 8px;
   cursor: pointer;
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);
-  transition: transform 0.2s ease, outline 0.2s ease;
+  font-weight: 600;
+  border: 2px solid #cbd5e1;
+  color: #334155;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
 }
 
-.blush-color:hover,
-.blush-color.selected {
-  transform: scale(1.15);
-}
-
-.blush-color.selected {
-  outline: 3px solid var(--accent);
-  outline-offset: 3px;
-}
-
-.intensity-control {
-  display: grid;
-  gap: 8px;
-  width: min(360px, 90%);
-  margin: 0 auto;
-  color: var(--text-h);
-  font-size: 14px;
-}
-
-.intensity-control input {
+.camera-wrapper {
+  position: relative;
   width: 100%;
+  max-width: 640px;
+  /* Removed height: 620px to reveal the capture button */
+  margin: 0 auto 2rem auto;
+  background: #1e293b;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-bottom: 1.5rem; /* Added breathing room for the button */
 }
 
-.capture-preview {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transform: scaleX(-1);
+/* Force the video to obey CSS, ignoring any JS inline styles */
+.camera-wrapper video {
+  width: 100% !important;
+  height: 480px !important; 
+  min-height: 480px !important;
+  max-height: 480px !important;
+  object-fit: cover !important;
+  display: block !important;
+  transform: scaleX(-1) !important;
+  flex-shrink: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+/* Style the buttons */
+.camera-wrapper button {
+  background: #3b82f6;
+  color: white;
+  border: none;
+  padding: 0.6rem 1.2rem;
+  margin: 1rem 0.25rem 0 0.25rem;
+  border-radius: 6px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  position: relative;
   z-index: 20;
 }
 
-.capture-button,
-.confirm-capture-button {
-  padding: 12px 24px;
-  border-radius: 10px;
-  background: var(--accent);
-  color: white;
-  border: 0;
-  cursor: pointer;
+.camera-wrapper button:hover {
+  background: #2563eb;
 }
 
-.capture-review {
+/* Format the raw quality text */
+.camera-wrapper p, 
+.camera-wrapper span, 
+.camera-wrapper div:not(.overlay-stack) {
+  color: #94a3b8;
+  font-size: 0.85rem;
+  margin: 0.25rem 0;
+  text-align: center;
+}
+
+/* 5. Canvas Overlays */
+.overlay-stack {
+  position: absolute;
+  top: 0;
+  left: 0;
   width: 100%;
-  padding: 16px;
-  box-sizing: border-box;
-  border: 1px solid var(--border);
-  border-radius: 16px;
+  height: 480px !important; /* Matches video exactly */
+  pointer-events: none;
+  z-index: 10;
 }
 
-.quality-summary {
-  display: grid;
-  gap: 4px;
+/* Strip all power from the canvas inline styles */
+.overlay-stack > * {
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: 100% !important;
+  height: 480px !important;
+  object-fit: cover !important;
+  background: transparent !important;
+  transform: scaleX(-1) !important; /* Forces makeup to mirror exactly like the video */
+  margin: 0 !important;
+  padding: 0 !important;
 }
 
-.quality-summary span {
-  font-size: 13px;
-}
-
-.quality-good {
-  color: #157347;
-}
-
-.quality-warning {
-  color: #b42318;
-}
-
-.quality-messages {
-  width: fit-content;
-  margin: 12px auto;
-  text-align: left;
-  font-size: 14px;
-}
-
-.capture-actions {
-  display: flex;
-  justify-content: center;
-  gap: 12px;
-  margin-top: 14px;
-}
-
-.capture-actions button {
-  padding: 10px 18px;
-  border-radius: 9px;
-  cursor: pointer;
-}
-
-.capture-actions button:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
-}
-
-.capture-confirmation {
-  width: min(900px, 95vw);
-  margin: 12px auto;
-  color: #157347;
-}
+.overlay-stack canvas:nth-child(1) { z-index: 11; }
+.overlay-stack canvas:nth-child(2) { z-index: 12; }
+.overlay-stack canvas:nth-child(3) { z-index: 13; }
 
 
-.makeup-mode-control {
-  width: min(900px, 95vw);
-  margin: 0 auto 16px;
-  padding: 12px 16px;
-
-  border: 1px solid var(--border);
+/* 6. Results Dashboard */
+.results-dashboard {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
   border-radius: 12px;
-
+  padding: 2rem;
+  margin: 0 auto 2rem auto;
+  max-width: 800px;
+  box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);
   text-align: left;
 }
 
-.makeup-mode-control label {
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1.5rem;
+  margin-bottom: 2rem;
+}
+
+.metric-card {
+  background: #f8fafc;
+  padding: 1.25rem;
+  border-radius: 8px;
+  border: 1px solid #f1f5f9;
+  text-align: center;
+}
+
+.metric-card h4 {
+  margin: 0 0 0.5rem 0;
+  color: #64748b;
+  font-size: 0.875rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.metric-card p {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: #0f172a;
+  text-transform: capitalize;
+}
+
+.recommendations-panel {
+  border-top: 1px solid #e2e8f0;
+  padding-top: 1.5rem;
+}
+
+.recommendations-panel h3 {
+  margin: 0 0 1rem 0;
+  color: #0f172a;
+}
+
+.recommendations-panel ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.recommendations-panel li {
+  background: #f0fdf4;
+  border-left: 4px solid #22c55e;
+  padding: 1rem;
+  border-radius: 4px;
+  color: #166534;
+  font-weight: 500;
+}
+
+/* 7. History Grid */
+.analysis-history {
+  margin-top: 3rem;
+  padding-top: 2rem;
+  border-top: 2px dashed #cbd5e1;
+  text-align: left;
+}
+
+.history-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 1.5rem;
+  margin-top: 1rem;
+}
+
+.history-card {
+  background: white;
+  padding: 1.5rem;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+  border: 1px solid #e2e8f0;
+}
+
+.history-card h4 {
+  margin: 0 0 1rem 0;
+  color: #3b82f6;
+  font-size: 1.1rem;
+}
+
+.history-card ul {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1.5rem 0;
+  font-size: 0.95rem;
+}
+
+.history-card li {
+  margin-bottom: 0.5rem;
+  color: #334155;
+}
+
+/* 8. Consultation Profile Form */
+.profile-form-container {
+  background: #ffffff;
+  border-radius: 12px;
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+  max-width: 750px;
+  margin: 2rem auto;
+  padding: 2.5rem;
+  text-align: left;
+}
+
+.profile-form-header h2 {
+  margin-top: 0;
+  color: #0f172a;
+  font-size: 1.75rem;
+}
+
+.profile-form-header p {
+  color: #64748b;
+  margin-bottom: 2rem;
+}
+
+.form-section {
+  margin-bottom: 2.5rem;
+}
+
+.form-section h3 {
+  font-size: 1.15rem;
+  color: #334155;
+  border-bottom: 2px solid #f1f5f9;
+  padding-bottom: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.form-group.full-width {
+  grid-column: 1 / -1;
+}
+
+.form-group label {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #475569;
+  margin-bottom: 0.5rem;
+}
+
+.form-group input[type="text"],
+.form-group input[type="tel"],
+.form-group input[type="email"],
+.form-group select {
+  padding: 0.75rem 1rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 1rem;
+  background: #f8fafc;
+  color: #0f172a;
+  transition: all 0.2s;
+}
+
+.form-group input:focus,
+.form-group select:focus {
+  outline: none;
+  border-color: #3b82f6;
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+/* Custom Checkbox Pills for Goals */
+.checkbox-pill-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.checkbox-pill-label {
   display: flex;
   align-items: center;
-  gap: 10px;
-
+  justify-content: center;
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  padding: 0.5rem 1.25rem;
+  border-radius: 9999px;
   cursor: pointer;
-  color: var(--text-h);
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: #475569;
+  transition: all 0.2s;
+  user-select: none;
+}
+
+.checkbox-pill-label.selected {
+  background: #eff6ff;
+  border-color: #3b82f6;
+  color: #1d4ed8;
+  box-shadow: 0 2px 4px rgba(59, 130, 246, 0.1);
+}
+
+.checkbox-pill-label input {
+  display: none;
+}
+
+/* Privacy Section */
+.privacy-group {
+  background: #f8fafc;
+  padding: 1.5rem;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+}
+
+.privacy-label {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+  font-size: 0.95rem;
+  color: #334155;
+  cursor: pointer;
+}
+
+.privacy-label:last-child {
+  margin-bottom: 0;
+}
+
+.privacy-label input[type="checkbox"] {
+  margin-top: 0.25rem;
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: #3b82f6;
+  cursor: pointer;
+}
+
+.privacy-text strong {
+  display: block;
+  color: #0f172a;
+  margin-bottom: 0.25rem;
+}
+
+.privacy-text small {
+  display: block;
+  color: #64748b;
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.submit-btn {
+  background: #0f172a;
+  color: white;
+  border: none;
+  width: 100%;
+  padding: 1.25rem;
+  border-radius: 8px;
+  font-size: 1.1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s;
+  margin-top: 1rem;
+}
+
+.submit-btn:hover {
+  background: #1e293b;
+}
+
+.submit-btn:disabled {
+  background: #94a3b8;
+  cursor: not-allowed;
+}
+
+/* Fix the invisible video taking up space when the camera is off */
+.camera-wrapper video.hidden {
+  display: none !important;
+  height: 0 !important;
+  min-height: 0 !important;
+}
+
+.camera-wrapper video.visible {
+  display: block !important;
+}
+
+/* Make the placeholder compact and perfectly centered */
+.camera-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 3.5rem 1.5rem;
+  text-align: center;
+  width: 100%;
+}
+
+.camera-placeholder .camera-icon {
+  font-size: 2.5rem;
+  color: #3b82f6;
+  margin-bottom: 0.5rem;
+}
+
+.camera-placeholder h2 {
+  color: #f8fafc;
+  margin: 0 0 0.5rem 0;
+  font-size: 1.5rem;
+}
+
+.camera-placeholder p {
+  color: #94a3b8;
+  max-width: 380px;
+  margin: 0 auto 1.5rem auto;
+  line-height: 1.5;
+  font-size: 0.95rem;
 }
